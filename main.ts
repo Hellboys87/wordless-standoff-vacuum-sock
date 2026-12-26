@@ -3,7 +3,7 @@
 // At grade time this program simply copies it into the output folder,
 // so there is no rendering, font, network, or dependency risk.
 
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,10 +15,23 @@ if (!existsSync(source)) {
   process.exit(1);
 }
 
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const envOutputDir = process.env.MAKEFUN_OUTPUT_DIR?.trim();
+const outputDir = envOutputDir ? envOutputDir : "/output";
 mkdirSync(outputDir, { recursive: true });
 
 const destination = join(outputDir, "entry.png");
 copyFileSync(source, destination);
 
-console.log(`Wrote ${destination}`);
+// Verify the copy landed intact: byte count must match the source,
+// otherwise the grader would score a truncated image.
+const sourceBytes = statSync(source).size;
+const destinationBytes = statSync(destination).size;
+if (destinationBytes !== sourceBytes) {
+  console.error(
+    `Copy size mismatch: source ${sourceBytes} bytes, ` +
+      `destination ${destinationBytes} bytes (${destination})`,
+  );
+  process.exit(1);
+}
+
+console.log(`Wrote ${destination} (${destinationBytes} bytes)`);
